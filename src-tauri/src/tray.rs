@@ -551,7 +551,11 @@ fn apply_on_main(app: &AppHandle) {
     // transient failure is retried on the next sync instead of being
     // remembered as displayed.
     let mut icon_ok = false;
+    #[cfg(target_os = "linux")]
     if icon_changed {
+        icon_ok = set_theme_icon(&tray, desired.icon_path);
+    }
+    if icon_changed && !icon_ok {
         match icon {
             Some(image) => match tray.set_icon_with_as_template(Some(image), true) {
                 Ok(()) => icon_ok = true,
@@ -603,6 +607,47 @@ fn apply_on_main(app: &AppHandle) {
         desired.menu.busy,
         started.elapsed()
     );
+}
+
+/// The icon-theme name for a light or dark tray icon (the pink "Colored" set keeps its pictures).
+#[cfg(target_os = "linux")]
+fn theme_icon_name(icon_path: &str) -> Option<&'static str> {
+    match icon_path {
+        "resources/tray_idle.png" | "resources/tray_idle_dark.png" => Some("handy-tray-idle"),
+        "resources/tray_idle_warning.png" | "resources/tray_idle_warning_dark.png" => {
+            Some("handy-tray-idle-warning")
+        }
+        "resources/tray_recording.png" | "resources/tray_recording_dark.png" => {
+            Some("handy-tray-recording")
+        }
+        "resources/tray_transcribing.png" | "resources/tray_transcribing_dark.png" => {
+            Some("handy-tray-transcribing")
+        }
+        _ => None,
+    }
+}
+
+/// Linux: name the tray icon instead of sending a picture when the icon theme has that name, so the
+/// theme restyles it like native apps' trays. False (send the picture) when it has not.
+#[cfg(target_os = "linux")]
+fn set_theme_icon(tray: &TrayIcon, icon_path: &'static str) -> bool {
+    let Some(name) = theme_icon_name(icon_path) else {
+        return false;
+    };
+    let named = tray.with_inner_tray_icon(move |inner| {
+        use gtk::prelude::IconThemeExt;
+        if !gtk::IconTheme::default().is_some_and(|theme| theme.has_icon(name)) {
+            return false;
+        }
+        // SAFETY: tray-icon owns the indicator for the tray's lifetime, and this closure runs on the
+        // main thread (with_inner_tray_icon), the only thread tray-icon touches it from.
+        unsafe { (*inner.app_indicator().cast_mut()).set_icon_full(name, "Handy") };
+        true
+    });
+    named.unwrap_or_else(|err| {
+        error!("Failed to name tray icon '{name}': {err}");
+        false
+    })
 }
 
 fn load_tray_icon(resolved_icon_path: tauri::Result<PathBuf>) -> tauri::Result<Image<'static>> {

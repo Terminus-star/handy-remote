@@ -37,6 +37,7 @@ use transcribe_cpp::{Backend, RunOptions, Task, Transcript};
 
 mod chunked;
 mod job;
+mod lemonade;
 mod live;
 pub mod policy;
 
@@ -375,6 +376,15 @@ impl TranscriptionManager {
 
                         if idle_ms > limit_ms {
                             // idle -> unload
+                            if settings.remote_transcription_enabled
+                                && settings.remote_transcription_manage_lemonade
+                            {
+                                // A no-op unless a dictation used the server since.
+                                lemonade::release_if_used(
+                                    &settings.remote_transcription_url,
+                                    settings.remote_transcription_api_key.trim(),
+                                );
+                            }
                             if manager_cloned.is_model_loaded() {
                                 let unload_start = std::time::Instant::now();
                                 info!(
@@ -539,6 +549,15 @@ impl TranscriptionManager {
             return;
         }
         let settings = get_settings(&self.app_handle);
+        if settings.model_unload_timeout == ModelUnloadTimeout::Immediately
+            && settings.remote_transcription_enabled
+            && settings.remote_transcription_manage_lemonade
+        {
+            // Off the caller's thread: this may run on the event loop.
+            let url = settings.remote_transcription_url.clone();
+            let api_key = settings.remote_transcription_api_key.trim().to_string();
+            thread::spawn(move || lemonade::release_if_used(&url, &api_key));
+        }
         if settings.model_unload_timeout == ModelUnloadTimeout::Immediately
             && self.is_model_loaded()
         {
@@ -749,6 +768,9 @@ impl TranscriptionManager {
         let manager = self.clone();
         thread::spawn(move || {
             let settings = get_settings(&manager.app_handle);
+            if settings.remote_transcription_manage_lemonade {
+                lemonade::ensure_running(&settings.remote_transcription_url);
+            }
             let can_fall_back =
                 settings.remote_transcription_fallback && !settings.selected_model.is_empty();
             let busy_timeout = remote_busy_timeout(&settings);
@@ -1210,6 +1232,11 @@ impl TranscriptionManager {
         let settings = get_settings(&self.app_handle);
 
         if settings.remote_transcription_enabled {
+            // A dictation shorter than lemond's start-up ends before the probe
+            // has started it: wait for it here (returns at once when it is up).
+            if settings.remote_transcription_manage_lemonade {
+                lemonade::ensure_running(&settings.remote_transcription_url);
+            }
             let can_fall_back =
                 settings.remote_transcription_fallback && !settings.selected_model.is_empty();
             if can_fall_back {
@@ -1239,6 +1266,8 @@ impl TranscriptionManager {
                     self.set_remote_server_state(RemoteServerState::Online);
                     *self.remote_busy_until.lock().unwrap() = None;
                     self.release_fallback_model();
+                    // The idle unload of the server's model counts from here.
+                    self.touch_activity();
                     return Ok(Transcription {
                         text,
                         language: None,
@@ -1783,6 +1812,9 @@ fn remote_server_reachable(base_url: &str) -> bool {
 #[derive(Deserialize)]
 struct RemoteTranscriptionResponse {
     text: String,
+    /// The model that answered (Lemonade names it); used for the idle unload.
+    #[serde(default)]
+    model: Option<String>,
 }
 
 /// Transcribe via an OpenAI-compatible server (`/audio/transcriptions`, or
@@ -1825,9 +1857,10 @@ fn transcribe_remote(audio: &[f32], settings: &AppSettings, timeout: Duration) -
             body.trim()
         ));
     }
-    let text = serde_json::from_str::<RemoteTranscriptionResponse>(&body)
-        .map_err(|e| anyhow::anyhow!("Unexpected response from server: {}", e))?
-        .text;
+    let reply = serde_json::from_str::<RemoteTranscriptionResponse>(&body)
+        .map_err(|e| anyhow::anyhow!("Unexpected response from server: {}", e))?;
+    lemonade::note_served(reply.model);
+    let text = reply.text;
 
     let output_language = if settings.translate_to_english {
         OutputLanguageEvidence::TranslatedToEnglish
@@ -1962,7 +1995,14 @@ fn probe_remote_responsiveness(
         connect_timeout: REMOTE_PROBE_TIMEOUT.min(busy_timeout),
     });
     match result {
-        Ok(_) => RemoteServerState::Online,
+        Ok((_, body)) => {
+            // The probe clip alone makes Lemonade load the model; note it so a
+            // cancelled dictation still gets the model unloaded when idle.
+            if let Ok(reply) = serde_json::from_str::<RemoteTranscriptionResponse>(&body) {
+                lemonade::note_served(reply.model);
+            }
+            RemoteServerState::Online
+        }
         Err(e) if e.is::<RemoteTimedOut>() => RemoteServerState::Busy,
         Err(e) => {
             debug!("Transcription server probe failed: {}", e);

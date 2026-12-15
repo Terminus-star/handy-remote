@@ -180,6 +180,8 @@ const settingUpdaters: {
     commands.changeRemoteTranscriptionFallbackSetting(value as boolean),
   remote_transcription_busy_timeout_ms: (value) =>
     commands.changeRemoteTranscriptionBusyTimeoutMsSetting(value as number),
+  remote_transcription_manage_lemonade: (value) =>
+    commands.changeRemoteTranscriptionManageLemonadeSetting(value as boolean),
   log_level: (value) => commands.setLogLevel(value as any),
   app_language: (value) => commands.changeAppLanguageSetting(value as string),
   theme: (value) => commands.changeThemeSetting(value as string),
