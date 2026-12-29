@@ -609,18 +609,26 @@ fn apply_on_main(app: &AppHandle) {
     );
 }
 
-/// The icon-theme name for a light or dark tray icon (the pink "Colored" set keeps its pictures).
+/// The icon-theme name for a tray icon, in any of Handy's sets (Linux always uses the pink "Colored" one).
 #[cfg(target_os = "linux")]
 fn theme_icon_name(icon_path: &str) -> Option<&'static str> {
     match icon_path {
-        "resources/tray_idle.png" | "resources/tray_idle_dark.png" => Some("handy-tray-idle"),
-        "resources/tray_idle_warning.png" | "resources/tray_idle_warning_dark.png" => {
+        "resources/tray_idle.png" | "resources/tray_idle_dark.png" | "resources/handy.png" => {
+            Some("handy-tray-idle")
+        }
+        "resources/tray_idle_warning.png"
+        | "resources/tray_idle_warning_dark.png"
+        | "resources/handy_warning.png" => {
             Some("handy-tray-idle-warning")
         }
-        "resources/tray_recording.png" | "resources/tray_recording_dark.png" => {
+        "resources/tray_recording.png"
+        | "resources/tray_recording_dark.png"
+        | "resources/recording.png" => {
             Some("handy-tray-recording")
         }
-        "resources/tray_transcribing.png" | "resources/tray_transcribing_dark.png" => {
+        "resources/tray_transcribing.png"
+        | "resources/tray_transcribing_dark.png"
+        | "resources/transcribing.png" => {
             Some("handy-tray-transcribing")
         }
         _ => None,
