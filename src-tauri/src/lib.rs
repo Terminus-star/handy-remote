@@ -742,6 +742,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_remote_transcription_api_key_setting,
             shortcut::change_remote_transcription_fallback_setting,
             shortcut::change_remote_transcription_busy_timeout_ms_setting,
+            shortcut::change_remote_transcription_manage_lemonade_setting,
             shortcut::change_lazy_stream_close_setting,
             shortcut::change_vad_enabled_setting,
             shortcut::change_long_form_chunking_setting,

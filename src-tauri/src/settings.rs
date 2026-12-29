@@ -623,6 +623,16 @@ pub struct AppSettings {
     /// 0 turns the check off, leaving only the reachability test.
     #[serde(default = "default_remote_transcription_busy_timeout_ms")]
     pub remote_transcription_busy_timeout_ms: u64,
+    /// Fork (npu-lemonade): start Lemonade Server (`lemond`) when a dictation
+    /// needs it and nothing answers on a local server URL, unload the speech
+    /// model after the model-unload timeout, and stop `lemond` again if Handy
+    /// started it and nothing else is loaded. Follows `model_unload_timeout`.
+    #[serde(default = "default_remote_transcription_manage_lemonade")]
+    pub remote_transcription_manage_lemonade: bool,
+}
+
+fn default_remote_transcription_manage_lemonade() -> bool {
+    true
 }
 
 fn default_remote_transcription_url() -> String {
@@ -1144,6 +1154,7 @@ pub fn get_default_settings() -> AppSettings {
         remote_transcription_api_key: SecretString::default(),
         remote_transcription_fallback: default_remote_transcription_fallback(),
         remote_transcription_busy_timeout_ms: default_remote_transcription_busy_timeout_ms(),
+        remote_transcription_manage_lemonade: default_remote_transcription_manage_lemonade(),
     }
 }
 

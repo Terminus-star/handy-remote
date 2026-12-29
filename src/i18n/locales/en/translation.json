@@ -922,6 +922,10 @@
         "label": "Fall Back to Local Model",
         "description": "If the server can't be reached or returns an error, transcribe with the local model. Handy checks the server as soon as recording starts, so the local model can already load while you speak. Once the server answers again, the local model is unloaded."
       },
+      "manageLemonade": {
+        "label": "Start and Stop Lemonade Automatically",
+        "description": "For Lemonade Server on this computer (for example http://127.0.0.1:13305/api/v1). When nothing answers on the server URL, Handy starts lemond and waits for it. It follows Advanced → Unload Model: after that time (or right after each dictation with Immediately; never with Never), Handy unloads the speech model it used, and stops lemond again if Handy started it and nothing else is loaded. A Lemonade you started yourself keeps running."
+      },
       "busyTimeout": {
         "label": "Switch When Server Is Busy",
         "description": "When the server accepts the connection but doesn't answer a short test request within this time, for example because it is still transcribing a long recording, Handy uses the local model. The same applies when a recording takes longer than this time plus its own length (at least 10 seconds); the server is then skipped for 30 seconds. Once the server answers quickly again, it switches back. Off only checks whether the server can be reached.",

@@ -22,6 +22,8 @@ export const RemoteTranscription: React.FC<RemoteTranscriptionProps> =
     const fallback = getSetting("remote_transcription_fallback") ?? true;
     const busyTimeoutMs =
       getSetting("remote_transcription_busy_timeout_ms") ?? 2000;
+    const manageLemonade =
+      getSetting("remote_transcription_manage_lemonade") ?? true;
     const [localUrl, setLocalUrl] = useState(url);
     const [localApiKey, setLocalApiKey] = useState(apiKey);
 
@@ -105,6 +107,21 @@ export const RemoteTranscription: React.FC<RemoteTranscriptionProps> =
             isUpdating={isUpdating("remote_transcription_fallback")}
             label={t("settings.remoteTranscription.fallback.label")}
             description={t("settings.remoteTranscription.fallback.description")}
+            descriptionMode={descriptionMode}
+            grouped={grouped}
+          />
+        )}
+        {enabled && (
+          <ToggleSwitch
+            checked={manageLemonade}
+            onChange={(enabled) =>
+              updateSetting("remote_transcription_manage_lemonade", enabled)
+            }
+            isUpdating={isUpdating("remote_transcription_manage_lemonade")}
+            label={t("settings.remoteTranscription.manageLemonade.label")}
+            description={t(
+              "settings.remoteTranscription.manageLemonade.description",
+            )}
             descriptionMode={descriptionMode}
             grouped={grouped}
           />

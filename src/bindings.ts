@@ -423,6 +423,14 @@ async changeRemoteTranscriptionBusyTimeoutMsSetting(timeoutMs: number) : Promise
     else return { status: "error", error: e  as any };
 }
 },
+async changeRemoteTranscriptionManageLemonadeSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_remote_transcription_manage_lemonade_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeLazyStreamCloseSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_lazy_stream_close_setting", { enabled }) };
@@ -1244,7 +1252,14 @@ remote_transcription_fallback?: boolean;
  * start of a recording (it is busy with a long file), transcribe locally.
  * 0 turns the check off, leaving only the reachability test.
  */
-remote_transcription_busy_timeout_ms?: number }
+remote_transcription_busy_timeout_ms?: number;
+/**
+ * Fork (npu-lemonade): start Lemonade Server (`lemond`) when a dictation
+ * needs it and nothing answers on a local server URL, unload the speech
+ * model after the model-unload timeout, and stop `lemond` again if Handy
+ * started it and nothing else is loaded.
+ */
+remote_transcription_manage_lemonade?: boolean }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
